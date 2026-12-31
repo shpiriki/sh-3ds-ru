@@ -1,14 +1,14 @@
 BasicInfo:
-  Title: SH-3DS
-  ProductCode: CTR-P-SH1N
+  Title: SH3DSRU
+  ProductCode: CTR-P-SH1R
   # HOME Menu also opens a boot-logo section before starting the application.
   # Keep the standard homebrew boot section; this does not alter icon/banner art.
   Logo: Homebrew
 
 TitleInfo:
   Category: Application
-  UniqueId: 0xF53D1
-  # This field is part of the Title ID; keep the installed application's ID.
+  UniqueId: 0xF53D2
+  # The RU build has a separate HOME Menu entry (000400000F53D290).
   # The release's TMD version is set separately by set_version.py.
   Version: 144
 

@@ -17,6 +17,9 @@ tmd = cia[tmdpos:tmdpos+tmdlen]
 ncchpos = align(tmdpos+tmdlen)
 ncch = cia[ncchpos:ncchpos+contentsize]
 assert ncch[0x100:0x104] == b'NCCH'
+assert struct.unpack_from('>Q', tmd, 0x140+0x4c)[0] == 0x000400000f53d290
+assert struct.unpack_from('<Q', ncch, 0x118)[0] == 0x000400000f53d290
+assert ncch[0x150:0x160].rstrip(b'\0') == b'CTR-P-SH1R'
 assert tmd[0x140+0x9c4+16:0x140+0x9c4+48] == hashlib.sha256(ncch).digest()
 assert int.from_bytes(tmd[0x140+0x9c:0x140+0x9e], 'big') == 151
 assert ncch[0x1b0:0x1b8] == bytes(8), 'Unexpected RomFS'
@@ -43,8 +46,8 @@ assert files['icon']==icon and files['banner']==banner
 assert icon[:4] == b'SMDH'
 for locale in range(16):
     title = 8 + locale * 0x200
-    assert icon[title:title+0x80].decode('utf-16le').split('\0')[0] == 'SH-3DS'
-    assert icon[title+0x80:title+0x180].decode('utf-16le').split('\0')[0] == 'SH-3DS v0.9.5.2'
+    assert icon[title:title+0x80].decode('utf-16le').split('\0')[0] == 'SH-3DS RU'
+    assert icon[title+0x80:title+0x180].decode('utf-16le').split('\0')[0] == 'SH-3DS RU v0.9.5.2-ru.1'
 # Nintendo BLZ is decoded from the end of the compressed .code segment.
 data = files['.code']; footer, extra = struct.unpack_from('<II', data, len(data)-8)
 start = len(data)-(footer&0xffffff); cur = len(data)-(footer>>24)
