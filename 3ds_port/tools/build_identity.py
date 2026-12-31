@@ -68,6 +68,7 @@ paths += [port/n for n in ('Makefile.fmv','sewer1_sources.mk','resort_sources.mk
 paths += [p for p in (port/'stage11a_b').glob('*') if p.is_file()]
 paths += [port.parent/'pc_port/src'/n for n in ('hanged_scratcher_anim_infos.c','groaner_m5s01_anim_infos.c','resort_anim_infos.c','stalker_m5s02_anim_infos.c')]
 paths += [port.parent/'pc_port/src'/n for n in ('monster_cybil_anim_infos.c','parasite_anim_infos.c','flauros_anim_infos.c','larval_stalker_anim_infos.c')]
+paths.append(port.parent / 'pc_port/src/lang_ru_menu.inc')
 digest = hashlib.sha256()
 for path in sorted(set(paths)):
     digest.update(path.relative_to(port.parent).as_posix().encode()+b'\0'+path.read_bytes()+b'\0')
