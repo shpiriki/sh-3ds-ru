@@ -59,6 +59,28 @@ pc_port/angle/
 
 # Local game image, saves and captures; never include a user's disc or saves.
 /sh1_data/
+*.[bB][iI][nN]
+*.[cC][uU][eE]
+*.[iI][sS][oO]
+*.[cC][hH][dD]
+*.[mM][cC][rR]
+*.img
+*.ecm
+*.7z
+*.rar
+*.zip
+*.cia
+*.3dsx
+*.smdh
+*.bnr
+*.bak
+game_options.dat
+controls.dat
+native_settings.cfg
+stage4_status.txt
+/sdmc/
+/ru-disc*/
+/release-ru/
 
 # 3DS build products.
 /3ds_port/*.3dsx
