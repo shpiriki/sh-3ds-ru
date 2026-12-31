@@ -87,6 +87,8 @@ void Game3ds_BootOverlays(void *body,void *logo)
     }
     if (game_sh.keyframe_offset+88*8>bytes) game3ds_halt(456,"BODYPROG keyframes",bytes);
     memmove((uint8_t*)body+0x4994,(uint8_t*)body+game_sh.keyframe_offset,88*8);
+    { extern void Game3ds_RuInit(const ShDisc *,const void *,unsigned);
+      Game3ds_RuInit(&game_sh,body,bytes); }
 }
 
 static int absent_backup(unsigned id)

@@ -110,7 +110,17 @@ void tim_selftest_run(PsxVram *v, TimSelftest *t)
     w32(f.bytes + 4, 3); test(t, PV_MODE, psx_tim_parse(s, &tim)); w32(f.bytes + 4, 9);
     w32(f.bytes + 8, 0xffffffff); test(t, PV_FORMAT, psx_tim_parse(s, &tim)); w32(f.bytes + 8, 524);
     w16(f.bytes + 12, 1023); test(t, PV_BOUNDS, psx_tim_parse(s, &tim)); w16(f.bytes + 12, 16);
-    w16(f.bytes + 12, 17); test(t, PV_FORMAT, psx_tim_parse(s, &tim)); w16(f.bytes + 12, 16);
+    /* TITLE_E.TIM on the ViT Co disc has a placeholder CLUT at (2,2). */
+    w16(f.bytes + 12, 2); w16(f.bytes + 14, 2);
+    test(t, PV_OK, psx_tim_parse(s, &tim));
+    test(t, PV_BOUNDS, psx_tim_upload(v, s, &tim, NULL, NULL));
+    test(t, PV_BOUNDS, psx_tim_region(&tim, tim.image, tim.clut, 0, &region));
+    test(t, generation, v->generation);
+    PsxRect relocated = {16,480,256,1};
+    test(t, PV_OK, psx_tim_upload(v, s, &tim, NULL, &relocated));
+    test(t, PV_OK, psx_tim_region(&tim, tim.image, relocated, 0, &region));
+    generation = v->generation;
+    w16(f.bytes + 12, 16); w16(f.bytes + 14, 480);
     w16(f.bytes + 14, 512); test(t, PV_BOUNDS, psx_tim_parse(s, &tim)); w16(f.bytes + 14, 480);
     w16(f.bytes + 16, 255); test(t, PV_FORMAT, psx_tim_parse(s, &tim)); w16(f.bytes + 16, 256);
     w16(f.bytes + 536, 1024); test(t, PV_BOUNDS, psx_tim_parse(s, &tim)); w16(f.bytes + 536, 200);

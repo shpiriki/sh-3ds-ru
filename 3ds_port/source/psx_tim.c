@@ -36,7 +36,12 @@ int psx_tim_parse(PsxSource s, PsxTim *out)
         result = block(s, off, &t.clut, &t.clut_offset, &t.clut_bytes, &off);
         if (result) return result;
         t.palette_entries = t.mode == 0 ? 16 : 256;
-        if (t.mode == 2 || t.clut.x % 16 || t.clut.w % t.palette_entries) return PV_FORMAT;
+        /* Authored CLUT x/y (and image x/y) are only defaults: the queue
+         * post-load relocates both rects from the game's image descriptor
+         * before uploading. Real retail TIMs do carry unaligned authored
+         * coordinates (e.g. TITLE_E.TIM: CLUT 2,2 image 1,1); alignment of
+         * the *destination* is enforced by psx_tim_upload/psx_tim_region. */
+        if (t.mode == 2 || t.clut.w % t.palette_entries) return PV_FORMAT;
         t.palette_count = t.clut.w / t.palette_entries * t.clut.h;
     }
     result = block(s, off, &t.image, &t.image_offset, &t.image_bytes, &off);

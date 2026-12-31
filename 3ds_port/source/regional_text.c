@@ -23,7 +23,7 @@ void GR_CopyVRAM(unsigned short *src,int x,int y,int w,int h,int dx,int dy)
         game3ds_halt(456,"Kanji atlas upload",dy);
 }
 
-static const unsigned char s_GlyphWidths_USA[84] = {
+static unsigned char s_GlyphWidths_USA[84] = {
     3,  7,  7,  11, 11, 4,  10, 4,  6,  10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 4,  4,
     10, 11, 10, 8,  13, 12, 12, 12, 13, 11, 11, 13, 12, 9,  9,  12, 12, 13, 12, 13, 11,
     13, 12, 10, 11, 13, 12, 12, 12, 11, 12, 6,  4,  6,  8,  0,  3,  9,  10, 9,  9,  9,
@@ -62,6 +62,232 @@ void Game3ds_RegionalFont(void)
     g_FirstAidKitItemTextureImg.clutX=928; g_FirstAidKitItemTextureImg.clutY=480;
     D_800A9074.clutX=896; D_800A9074.clutY=480;
     D_800A907C.clutX=896; D_800A907C.clutY=488;
+}
+
+
+/* ---- Russian (Team Raccoon / ViT Co) USA in-place patch ---------------
+ * The patch repaints the 84-cell FONT16 strip so its cells carry Cyrillic
+ * and rewrites the map/item text and kerning table in the USA-linked BODYPROG.
+ * Map messages already come verbatim from the disc overlay; here we detect
+ * the disc by its FONT16 hash, adopt the retuned glyph widths and item
+ * strings from the decrypted BODYPROG, and translate the compiled menu
+ * strings through the ViT Co byte mapping. */
+#define RU_LETTER_COUNT 33
+#define RU_IDX_YO       6
+#define RU_ITEM_COUNT   195
+
+static const unsigned char s_RuViTCoUp[RU_LETTER_COUNT] = {
+    0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x00, 0x47, 0x33, 0x49, 0x00,
+    0x4B, 0x4C, 0x4D, 0x4E, 0x4F, 0x50, 0x51, 0x52, 0x53, 0x54, 0x55,
+    0x56, 0x57, 0x58, 0x59, 0x00, 0x00, 0x5B, 0x4A, 0x3C, 0x3D, 0x3E
+};
+static const unsigned char s_RuViTCoLo[RU_LETTER_COUNT] = {
+    0x27, 0x2A, 0x5E, 0x3B, 0x60, 0x48, 0x5A, 0x61, 0x62, 0x63, 0x64,
+    0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x6B, 0x6C, 0x6D, 0x6E, 0x6F,
+    0x78, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x70, 0x79, 0x7A
+};
+static const signed char s_RuSubst[RU_LETTER_COUNT] = {
+    -1,-1,-1,-1,-1,-1, 5,-1,-1,-1, 9,-1,-1,-1,-1,-1,-1,
+    -1,-1,-1,-1,-1,-1,-1,-1,-1,25,29,-1,-1,-1,-1,-1
+};
+
+static int s_RuActive;
+static char s_RuMenuArena[32768];
+static const char *s_RuItemNames[RU_ITEM_COUNT];
+static const char *s_RuItemDescs[RU_ITEM_COUNT];
+static char s_RuItemArena[65536];
+static int s_RuItemsActive;
+
+static unsigned int RuFnv1a(const unsigned char *p, unsigned int n)
+{
+    unsigned int h = 2166136261u;
+    for (unsigned int i = 0; i < n; i++) {
+        h ^= p[i];
+        h *= 16777619u;
+    }
+    return h;
+}
+
+static unsigned int RuUtf8Next(const char **pp)
+{
+    const unsigned char *p = (const unsigned char *)*pp;
+    unsigned int c = *p++;
+    if (c >= 0xE0 && (p[0] & 0xC0) == 0x80 && (p[1] & 0xC0) == 0x80) {
+        c = ((c & 0x0F) << 12) | ((p[0] & 0x3F) << 6) | (p[1] & 0x3F);
+        p += 2;
+    } else if (c >= 0xC0 && (p[0] & 0xC0) == 0x80) {
+        c = ((c & 0x1F) << 6) | (p[0] & 0x3F);
+        p += 1;
+    }
+    *pp = (const char *)p;
+    return c;
+}
+
+static int RuLetterIndex(unsigned int cp, int *isUpper)
+{
+    if (cp == 0x401) { *isUpper = 1; return RU_IDX_YO; }
+    if (cp == 0x451) { *isUpper = 0; return RU_IDX_YO; }
+    if (cp >= 0x410 && cp <= 0x42F) { *isUpper = 1; cp -= 0x410; }
+    else if (cp >= 0x430 && cp <= 0x44F) { *isUpper = 0; cp -= 0x430; }
+    else return -1;
+    return (cp <= 5) ? (int)cp : (int)cp + 1;
+}
+
+static void RuEncode(const char *utf8, char *out, char *end)
+{
+    while (*utf8 && out + 1 < end) {
+        unsigned int cp = RuUtf8Next(&utf8);
+        if (cp < 0x80) {
+            *out++ = (char)cp;
+            continue;
+        }
+        int idx, isUpper = 0;
+        idx = RuLetterIndex(cp, &isUpper);
+        if (idx >= 0) {
+            for (int depth = 0; depth < 3 && idx >= 0; depth++) {
+                unsigned char b = isUpper ? s_RuViTCoUp[idx] : s_RuViTCoLo[idx];
+                if (b == 0 && isUpper) b = s_RuViTCoLo[idx];
+                if (b != 0) { *out++ = (char)b; break; }
+                idx = s_RuSubst[idx];
+            }
+            continue;
+        }
+        switch (cp) {
+            case 0x2013: case 0x2014: *out++ = '-'; break;
+            case 0x2018: case 0x2019: *out++ = '\''; break;
+            case 0x2026: *out++ = '.'; break;
+            case 0x00A0: *out++ = '_'; break;
+            default: break;
+        }
+    }
+    *out = '\0';
+}
+
+typedef struct {
+    const char *us;
+    const char *ru;
+} s_RuMenuEntry;
+
+static const s_RuMenuEntry s_RuMenu[] = {
+#include "../../pc_port/src/lang_ru_menu.inc"
+#include "regional_ru_menu.inc"
+};
+#define RU_MENU_COUNT ((int)(sizeof(s_RuMenu) / sizeof(s_RuMenu[0])))
+static const char *s_RuMenuEncoded[RU_MENU_COUNT];
+
+const char* Game3ds_MenuText(const char *str)
+{
+    if (!s_RuActive || str == NULL) return str;
+    for (int i = 0; i < RU_MENU_COUNT; i++) {
+        if (s_RuMenu[i].us[0] == str[0] && strcmp(s_RuMenu[i].us, str) == 0)
+            return s_RuMenuEncoded[i];
+    }
+    return str;
+}
+
+const char* Game3ds_ItemName(int idx)
+{
+    if (!s_RuItemsActive || idx < 0 || idx >= RU_ITEM_COUNT) return NULL;
+    return s_RuItemNames[idx];
+}
+
+const char* Game3ds_ItemDesc(int idx)
+{
+    if (!s_RuItemsActive || idx < 0 || idx >= RU_ITEM_COUNT) return NULL;
+    return s_RuItemDescs[idx];
+}
+
+void Game3ds_RuInit(const ShDisc *disc, const void *body, unsigned bodyBytes)
+{
+    unsigned char font[8448];
+    ShDiscFile file;
+    ShDisc *sh = (ShDisc *)disc;
+
+    s_RuActive = 0;
+    s_RuItemsActive = 0;
+    if (!disc || !body || disc->region != Region_USA || disc->revision != 1) return;
+
+    if (ShDisc_Resolve(sh, FILE_1ST_FONT16_TIM, &file) != PD_OK ||
+        file.bytes == 0 || file.bytes > sizeof(font)) return;
+    if (ShDisc_Read(sh, &file, 0, font, file.bytes) != PD_OK) return;
+    if (RuFnv1a(font, file.bytes) != 0xCA515CABu) return;
+
+    /* Encode the compiled menu translations into ViT Co bytes. */
+    char *out = s_RuMenuArena;
+    char *end = s_RuMenuArena + sizeof(s_RuMenuArena);
+    int ok = 1;
+    for (int i = 0; i < RU_MENU_COUNT; i++) {
+        unsigned int need = (unsigned int)strlen(s_RuMenu[i].ru) + 1;
+        if (need > (unsigned)(end - out)) { ok = 0; break; }
+        s_RuMenuEncoded[i] = out;
+        RuEncode(s_RuMenu[i].ru, out, end);
+        out += strlen(out) + 1;
+    }
+    if (ok) s_RuActive = 1;
+
+    /* Adopt the retuned FONT16 kerning table (offset 0x120C in USA-linked
+     * BODYPROG; advances fit the 16px cell). */
+    if (bodyBytes > 0x120C + 84) {
+        const unsigned char *w = (const unsigned char *)body + 0x120C;
+        int plausible = 1;
+        for (int i = 0; i < 84; i++)
+            if (w[i] > 16) { plausible = 0; break; }
+        if (plausible)
+            memcpy(s_GlyphWidths_USA, w, 84);
+    }
+
+    /* Adopt item name/description pointer arrays (USA symbols linked at
+     * 0x80024B60). Pointers are resolved against the decrypted BODYPROG and
+     * copied into a local pool. */
+    {
+        const unsigned char *b = (const unsigned char *)body;
+        unsigned base = 0x80024B60u;
+        unsigned nameOff = 0x89000u, descOff = 0x8930Cu;
+        char *pool = s_RuItemArena;
+        char *poolEnd = s_RuItemArena + sizeof(s_RuItemArena);
+        if (bodyBytes >= descOff + RU_ITEM_COUNT * 4) {
+            int valid = 1;
+            unsigned poolBytes = 0;
+            const char *names[RU_ITEM_COUNT], *descs[RU_ITEM_COUNT];
+            for (int i = 0; i < RU_ITEM_COUNT; i++) {
+                unsigned naddr, daddr;
+                memcpy(&naddr, b + nameOff + i * 4, 4);
+                memcpy(&daddr, b + descOff + i * 4, 4);
+                names[i] = descs[i] = NULL;
+                if (naddr) {
+                    if (naddr <= base || naddr - base >= bodyBytes) { valid = 0; break; }
+                    names[i] = (const char *)(b + (naddr - base));
+                    const void *nul = memchr(names[i], 0, bodyBytes - (naddr - base));
+                    if (!nul) { valid = 0; break; }
+                    poolBytes += (unsigned)strlen(names[i]) + 1;
+                }
+                if (daddr) {
+                    if (daddr <= base || daddr - base >= bodyBytes) { valid = 0; break; }
+                    descs[i] = (const char *)(b + (daddr - base));
+                    const void *nul = memchr(descs[i], 0, bodyBytes - (daddr - base));
+                    if (!nul) { valid = 0; break; }
+                    poolBytes += (unsigned)strlen(descs[i]) + 1;
+                }
+            }
+            if (valid && poolBytes < (unsigned)(poolEnd - pool)) {
+                for (int i = 0; i < RU_ITEM_COUNT; i++) {
+                    if (names[i]) {
+                        size_t n = strlen(names[i]) + 1;
+                        memcpy(pool, names[i], n);
+                        s_RuItemNames[i] = pool;
+                        pool += n;
+                    } else s_RuItemNames[i] = NULL;
+                    if (descs[i]) {
+                        size_t n = strlen(descs[i]) + 1;
+                        memcpy(pool, descs[i], n);
+                        s_RuItemDescs[i] = pool;
+                        pool += n;
+                    } else s_RuItemDescs[i] = NULL;
+                }
+                s_RuItemsActive = 1;
+            }
+        }
+    }
 }
 
 int Font_MapChar(unsigned int charCode,s_GlyphEmit emits[2])
@@ -263,7 +489,7 @@ static unsigned read32(const unsigned char *p)
 
 void Game3ds_MapMessages(const ShDisc *disc,unsigned map,const unsigned char *data,unsigned bytes)
 {
-    if (disc->region==Region_USA) return;
+    if (disc->region==Region_USA && !s_RuActive) return;
     if (bytes<64) game3ds_halt(456,"Short map overlay",map);
     unsigned base=disc->overlay_link_base,table=read32(data+0x34)-base;
     unsigned offsets[184],count=0;
@@ -300,7 +526,8 @@ void Game3ds_MapMessages(const ShDisc *disc,unsigned map,const unsigned char *da
                 continue;
             }
             src=indices?(unsigned)indices[i]:i;
-        } else parts=i==2?2:SplitPartsFor(map,i,disc->language);
+        } else if (disc->region==Region_EUR) parts = (i==2) ? 2 : SplitPartsFor(map,i,disc->language);
+        else parts = 1;
         if (src>=count) continue;
         messages[i]=out;
         char *seams[3]={0};

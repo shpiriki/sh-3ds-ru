@@ -3,6 +3,7 @@
 #include "stereo_depth.h"
 #include "text_options.h"
 extern void game_text_mark_mono(const void *packet);
+extern const char *Game3ds_MenuText(const char *str);
 #define MARK_GLYPH(p) do { if(stereo_strength) stereo_sprite(p,STEREO_TEXT_PLANE); \
     else if(game_text[0].outline || game_text[0].frame || game_text[1].outline || game_text[1].frame) \
         game_text_mark_mono(p); } while(0)
@@ -406,6 +407,10 @@ bool Gfx_StringDraw(char* str, s32 strLength) // 0x8004A8E8
      * function, so a single exact-match lookup localizes them all (misses вЂ”
      * item text, digits, US discs вЂ” return the input untouched). */
     strCpy  = g_PcLangMenuVerbatim ? (u8*)str : (u8*)Pc_LangMenuText(str);
+#elif defined(SH_3DS_GAME)
+    /* Same chokepoint for the 3DS build: on a Russian-patched disc this maps
+     * compiled US menu literals to ViT Co bytes; misses stay untouched. */
+    strCpy  = (u8*)Game3ds_MenuText(str);
 #else
     strCpy  = str;
 #endif

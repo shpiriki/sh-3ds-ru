@@ -575,14 +575,20 @@ static const char* s_ItemDesc(u8 id) {
     return (idx >= 0 && idx < n && g_ItemDescriptions[idx]) ? g_ItemDescriptions[idx] : "";
 }
 #elif defined(SH_3DS_PORT)
+extern const char* Game3ds_ItemName(int idx);
+extern const char* Game3ds_ItemDesc(int idx);
 static const char* s_ItemName(u8 id)
 {
     int i=(int)id-32;
+    const char *ru=Game3ds_ItemName(i);
+    if(ru) return ru;
     return i>=0 && (unsigned)i<ARRAY_SIZE(INVENTORY_ITEM_NAMES) && INVENTORY_ITEM_NAMES[i]?INVENTORY_ITEM_NAMES[i]:"";
 }
 static const char* s_ItemDesc(u8 id)
 {
     int i=(int)id-32;
+    const char *ru=Game3ds_ItemDesc(i);
+    if(ru) return ru;
     return i>=0 && (unsigned)i<ARRAY_SIZE(g_ItemDescriptions) && g_ItemDescriptions[i]?g_ItemDescriptions[i]:"";
 }
 #endif
