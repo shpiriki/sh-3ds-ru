@@ -4,7 +4,7 @@
 
 **Silent Hill на русском для Nintendo 3DS и 2DS**
 
-[Установка](#установка) · [Совместимость](#совместимость) · [Сборка](docs/ru/build.md) · [Оригинальный проект](https://github.com/platonovns/sh-3ds)
+**[Скачать SH-3DS RU](https://github.com/shpiriki/sh-3ds-ru/releases/latest)** · [Установка](#установка) · [Совместимость](#совместимость) · [Сборка](docs/ru/build.md) · [Оригинальный проект](https://github.com/platonovns/sh-3ds)
 
 <img src="docs/ru/title.png" width="48%" alt="Русский титульный экран Silent Hill"> <img src="docs/ru/street.png" width="48%" alt="Гарри на заснеженной улице в начале игры">
 
@@ -36,7 +36,7 @@
        INDEX 01 00:00:00
    ```
 
-4. В разделе **Releases** этого форка выберите **один** файл из списка Assets. Ссылки на релизы в оригинальном README ведут к сборкам автора без изменений этого форка.
+4. Откройте [последний выпуск SH-3DS RU](https://github.com/shpiriki/sh-3ds-ru/releases/latest) и выберите **один** файл из списка **Assets**.
 
 | Где запускать | Файл | Что сделать |
 | --- | --- | --- |
